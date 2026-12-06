@@ -26,8 +26,10 @@ export async function POST(req) {
     const cv = await structureCv(text, format);
     const blocks = buildBlocks(cv, format);
 
-    const safeName = (cv.name || "CV").replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") || "CV";
-    const fileName = `${safeName}_${format.id}_ATS.${output}`;
+    // File name: "Full Name Resume.docx" (spaces, no underscores, no country)
+    const cleanName = (cv.name || "").replace(/[^\p{L}\p{N} .-]+/gu, " ").replace(/\s+/g, " ").trim();
+    const fileName = `${cleanName ? cleanName + " " : ""}Resume.${output}`;
+    const asciiName = fileName.replace(/[^\x20-\x7E]/g, "").replace(/\s+/g, " ").trim() || `Resume.${output}`;
 
     const body = output === "pdf" ? await renderPdf(blocks, format, cv) : await renderDocx(blocks, format, cv);
     const type =
@@ -38,8 +40,8 @@ export async function POST(req) {
     return new Response(body, {
       headers: {
         "Content-Type": type,
-        "Content-Disposition": `attachment; filename="${fileName}"`,
-        "X-File-Name": fileName,
+        "Content-Disposition": `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+        "X-File-Name": encodeURIComponent(fileName),
       },
     });
   } catch (err) {

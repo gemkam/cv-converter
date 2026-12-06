@@ -32,7 +32,8 @@ export default function Home() {
       }
 
       const blob = await res.blob();
-      const name = res.headers.get("X-File-Name") || `CV_${format}_ATS.${output}`;
+      const rawName = res.headers.get("X-File-Name");
+      const name = rawName ? decodeURIComponent(rawName) : `Resume.${output}`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
