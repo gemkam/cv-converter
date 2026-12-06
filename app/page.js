@@ -6,16 +6,15 @@ import { FORMATS } from "@/lib/formats";
 export default function Home() {
   const [file, setFile] = useState(null);
   const [format, setFormat] = useState("ireland");
-  const [output, setOutput] = useState("docx");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState("");
+  const [done, setDone] = useState(null);
 
   const selected = FORMATS.find((f) => f.id === format);
 
   async function download() {
     setError("");
-    setDone("");
+    setDone(null);
     if (!file) return setError("Please upload your CV first.");
 
     setBusy(true);
@@ -23,7 +22,6 @@ export default function Home() {
       const fd = new FormData();
       fd.append("file", file);
       fd.append("format", format);
-      fd.append("output", output);
 
       const res = await fetch("/api/convert", { method: "POST", body: fd });
       if (!res.ok) {
@@ -33,7 +31,9 @@ export default function Home() {
 
       const blob = await res.blob();
       const rawName = res.headers.get("X-File-Name");
-      const name = rawName ? decodeURIComponent(rawName) : `Resume.${output}`;
+      const name = rawName ? decodeURIComponent(rawName) : "Resume.pdf";
+      const rawLabel = res.headers.get("X-Format-Label");
+      const label = rawLabel ? decodeURIComponent(rawLabel) : selected?.label || "";
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -42,7 +42,7 @@ export default function Home() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      setDone(`Downloaded ${name}`);
+      setDone({ name, label });
     } catch (e) {
       setError(e.message);
     } finally {
@@ -54,23 +54,23 @@ export default function Home() {
     <main className="wrap">
       <div className="card">
         <h1>CV Converter</h1>
-        <p className="sub">Convert your CV into any country format. Every format is ATS friendly.</p>
+        <p className="sub">Convert your CV into any country format. Every format is ATS friendly. You always get a PDF.</p>
 
         <label className="label">1. Upload your CV</label>
         <label className={`drop ${file ? "has" : ""}`}>
           <input
             type="file"
-            accept=".pdf,.docx,.txt"
+            accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
             onChange={(e) => {
               setFile(e.target.files?.[0] || null);
               setError("");
-              setDone("");
+              setDone(null);
             }}
           />
-          <span>{file ? file.name : "Tap to choose a PDF, DOCX or TXT file"}</span>
+          <span>{file ? file.name : "Tap to choose a PDF, Word (DOCX), TXT or photo (JPG, PNG)"}</span>
         </label>
 
-        <label className="label" htmlFor="format">2. Choose format</label>
+        <label className="label" htmlFor="format">2. Choose country format</label>
         <select id="format" value={format} onChange={(e) => setFormat(e.target.value)}>
           {FORMATS.map((f) => (
             <option key={f.id} value={f.id}>
@@ -80,26 +80,22 @@ export default function Home() {
         </select>
         {selected && <p className="note">{selected.note}</p>}
 
-        <label className="label">3. File type</label>
-        <div className="toggle">
-          <button type="button" className={output === "docx" ? "on" : ""} onClick={() => setOutput("docx")}>
-            Word (DOCX)
-          </button>
-          <button type="button" className={output === "pdf" ? "on" : ""} onClick={() => setOutput("pdf")}>
-            PDF
-          </button>
-        </div>
+        <p className="note">Your name is taken automatically from the top of your CV.</p>
 
         <button className="go" onClick={download} disabled={busy}>
-          {busy ? "Converting..." : "Download"}
+          {busy ? "Converting..." : "Convert and download PDF"}
         </button>
 
         {error && <p className="err">{error}</p>}
-        {done && <p className="ok">{done}</p>}
+        {done && (
+          <p className="ok">
+            Your CV has been converted to the {done.label} format.
+            <br />
+            Downloaded as {done.name}
+          </p>
+        )}
 
-        <p className="tip">
-          Tip: Word (DOCX) is read best by most ATS systems. Always review the downloaded CV before sending.
-        </p>
+        <p className="tip">Always review the downloaded CV before sending.</p>
       </div>
     </main>
   );
